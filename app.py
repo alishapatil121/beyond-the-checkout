@@ -10,9 +10,8 @@ from analytics import (
     ACTUAL, ESTIMATED, HANDOFF, PURCHASE, SNAPSHOT, STATE_NAMES,
     elapsed, export_orders, filter_orders, state_summary, status_label, summarize_orders,
 )
-from charts import (
-    delivery_status_chart, monthly_orders_chart, order_count_chart, rating_chart, state_chart,
-)
+from category_charts import category_chart
+from charts import delivery_status_chart, monthly_orders_chart, rating_chart, state_chart
 
 PAGE_SIZE = 25
 STAGES = ["Purchase", "Before carrier handoff", "Carrier handoff", "In transit",
@@ -166,7 +165,7 @@ def show_category_breakdown(filtered, eligible, heading):
             st.caption("Delivered orders · Scroll to see the full ranking.")
         with st.container(height=290, border=False):
             st.plotly_chart(
-                order_count_chart(counts, late_counts), theme=None,
+                category_chart(counts, late_counts), theme=None,
                 config={"displayModeBar": False, "scrollZoom": False},
             )
 
