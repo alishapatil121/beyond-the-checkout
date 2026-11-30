@@ -10,7 +10,9 @@ from analytics import (
     ACTUAL, ESTIMATED, HANDOFF, PURCHASE, SNAPSHOT, STATE_NAMES,
     elapsed, export_orders, filter_orders, state_summary, status_label, summarize_orders,
 )
-from charts import BLUE, TEAL, delivery_status_chart, order_count_chart, rating_chart, state_chart
+from charts import (
+    delivery_status_chart, monthly_orders_chart, order_count_chart, rating_chart, state_chart,
+)
 
 PAGE_SIZE = 25
 STAGES = ["Purchase", "Before carrier handoff", "Carrier handoff", "In transit",
@@ -131,7 +133,7 @@ def display_time(value, date_only=False):
     return value.strftime("%d %b %Y" if date_only else "%d %b %Y, %H:%M")
 
 
-def show_order_breakdown(counts, heading, color):
+def show_category_breakdown(counts, heading):
     with st.container(border=True):
         st.markdown(f"#### {heading}")
         if counts.empty:
@@ -140,9 +142,30 @@ def show_order_breakdown(counts, heading, color):
         st.caption("Delivered orders · Scroll to see the full ranking.")
         with st.container(height=290, border=False):
             st.plotly_chart(
-                order_count_chart(counts, color), theme=None,
+                order_count_chart(counts), theme=None,
                 config={"displayModeBar": False, "scrollZoom": False},
             )
+
+
+def show_state_breakdown(counts, heading):
+    with st.container(border=True):
+        st.markdown(f"#### {heading}")
+        if counts.empty:
+            st.info("No delivered orders match these filters.")
+            return
+        st.caption("Darker cells show more delivered orders.")
+        table = counts.rename_axis("State").reset_index(name="Delivered orders")
+        highest_count = counts.max()
+
+        def shade_count(count):
+            lightness = 96 - 18 * count / highest_count
+            return f"background-color: hsl(200, 40%, {lightness:.1f}%); color: #112D3F"
+
+        styled = table.style.map(shade_count, subset=["Delivered orders"])
+        st.dataframe(
+            styled, hide_index=True, height=290,
+            column_config={"Delivered orders": st.column_config.NumberColumn(format="localized")},
+        )
 
 
 def resolve_flag(flag_id):
@@ -308,6 +331,19 @@ with right.container(border=True):
         st.plotly_chart(figure, theme=None, config={"displayModeBar": False})
         st.caption("Top 10 states in the selection. Hover to see order counts and the rate.")
 
+with st.container(border=True, key="monthly_orders"):
+    st.markdown("#### Orders by purchase month")
+    st.caption("Delivered orders grouped by when they were placed.")
+    purchase_months = filtered[PURCHASE].dropna().dt.to_period("M")
+    if purchase_months.empty:
+        st.info("No purchase dates for this selection.")
+    else:
+        # Keep quiet months visible so gaps are shown as zero orders.
+        months = pd.period_range(start, end, freq="M")
+        monthly_counts = purchase_months.value_counts().reindex(months, fill_value=0)
+        st.plotly_chart(monthly_orders_chart(monthly_counts), theme=None,
+                        config={"displayModeBar": False})
+
 if category is None or state is None:
     with st.container(key="order_breakdown"):
         st.subheader("Order breakdown")
@@ -322,12 +358,12 @@ if category is None or state is None:
             category_counts = categories_per_order.map(category_name).value_counts()
             category_heading = f"Orders by category · {state_name(state)}" if state else "Orders by category"
             with category_panel:
-                show_order_breakdown(category_counts, category_heading, BLUE)
+                show_category_breakdown(category_counts, category_heading)
         if state is None:
             state_counts = filtered["customer_state"].map(state_name, na_action="ignore").fillna("Unknown").value_counts()
             state_heading = f"Orders by state · {category_name(category)}" if category else "Orders by state"
             with state_panel:
-                show_order_breakdown(state_counts, state_heading, TEAL)
+                show_state_breakdown(state_counts, state_heading)
 
 st.subheader("Order investigation")
 control, export = st.columns([3, 2], vertical_alignment="center")

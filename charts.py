@@ -10,7 +10,6 @@ RUST = "#AC502B"
 AMBER = "#DE9736"
 NAVY = "#112D3F"
 GRID = "#E1D8C9"
-TEAL = "#397C75"
 
 
 def style_chart(fig):
@@ -100,17 +99,31 @@ def delivery_status_chart(summary):
     return fig
 
 
-def order_count_chart(counts, color):
+def order_count_chart(counts):
     labels = counts.rename_axis("Group").reset_index(name="Orders")
     fig = px.bar(labels, x="Orders", y="Group", orientation="h", text="Orders")
     style_chart(fig)
     fig.update_layout(
-        height=max(290, 31 * len(labels) + 48), margin=dict(l=5, r=45, t=8, b=35),
+        height=max(290, 46 * len(labels) + 44), margin=dict(l=5, r=45, t=8, b=35),
     )
     fig.update_yaxes(autorange="reversed", title=None, automargin=True)
     fig.update_xaxes(gridcolor=GRID, title=None, range=[0, float(counts.max()) * 1.19])
     fig.update_traces(
-        marker_color=color, texttemplate="%{x:,}", textposition="outside", cliponaxis=False,
+        marker_color=BLUE, texttemplate="%{x:,}", textposition="outside", cliponaxis=False,
         hovertemplate="%{y}<br>%{x:,} orders<extra></extra>",
     )
+    return fig
+
+
+def monthly_orders_chart(counts):
+    fig = go.Figure(go.Bar(
+        x=counts.index.to_timestamp(), y=counts.to_numpy(), marker_color=BLUE,
+        hovertemplate="%{x|%B %Y}<br>%{y:,} delivered orders<extra></extra>",
+    ))
+    style_chart(fig)
+    fig.update_layout(height=260, margin=dict(l=8, r=16, t=12, b=30))
+    fig.update_xaxes(
+        tickformat="%b\n%Y", dtick="M2" if len(counts) > 15 else "M1", showgrid=False,
+    )
+    fig.update_yaxes(gridcolor=GRID, rangemode="tozero", tickformat=",d")
     return fig
