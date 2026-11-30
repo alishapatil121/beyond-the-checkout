@@ -97,7 +97,7 @@ st.markdown(
         <time class="view-date" datetime="__ISO_DATE__">__HEADER_DATE__</time>
       </div>
       <h1>Beyond the Checkout</h1>
-      <p>Delivery delays and customer ratings for Brazilian marketplace orders.</p>
+      <p>Explore delivery trends, delays, and customer ratings</p>
     </header>
     """.replace("__ISO_DATE__", today.isoformat()).replace("__HEADER_DATE__", header_date),
     unsafe_allow_html=True,

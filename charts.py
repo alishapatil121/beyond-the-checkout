@@ -8,8 +8,13 @@ import plotly.graph_objects as go
 from analytics import STATE_NAMES
 
 BLUE = "#28637D"
+TEAL = "#23746F"
 RUST = "#AC502B"
 AMBER = "#DE9736"
+
+VOLUME_BLUE = ["#5E91AB", "#28637D", "#173E59"]
+VOLUME_TEAL = ["#6DAF9E", "#398B7F", "#16665C"]
+DELAY_RUST = ["#D78F68", RUST, "#8E3C22"]
 NAVY = "#112D3F"
 GRID = "#E1D8C9"
 
@@ -35,7 +40,7 @@ def rating_chart(eligible):
     fig = px.bar(
         ratings, x="delivery_status", y="average_rating", color="delivery_status",
         text="average_rating", category_orders={"delivery_status": ["On time", "Late"]},
-        color_discrete_map={"On time": BLUE, "Late": RUST},
+        color_discrete_map={"On time": TEAL, "Late": RUST},
         custom_data=["reviewed_orders"],
     )
     fig.update_traces(
@@ -57,7 +62,8 @@ def state_chart(states, mode, overall_rate):
     fig = px.bar(top, x=metric, y="customer_state", orientation="h", text=metric,
                  custom_data=["state_name", "orders", "late_orders", "late_rate_pct"])
     fig.update_traces(
-        marker_color=RUST if by_rate else BLUE,
+        marker=dict(color=top[metric], colorscale=DELAY_RUST, cmin=0,
+                    cmax=max(float(top[metric].max()), 1), showscale=False),
         texttemplate="%{x:.2f}%" if by_rate else "%{x:,}", textposition="outside",
         cliponaxis=False,
         hovertemplate=("%{customdata[0]}<br>%{customdata[2]:,} late / %{customdata[1]:,} eligible"
@@ -85,7 +91,7 @@ def delivery_status_chart(summary):
               summary["delivered"] - summary["eligible"]]
     fig = go.Figure(go.Pie(
         labels=labels, values=counts, hole=0.66, sort=False, textinfo="none",
-        marker=dict(colors=[BLUE, RUST, AMBER], line=dict(color="#FFFAF1", width=2)),
+        marker=dict(colors=[TEAL, RUST, AMBER], line=dict(color="#FFFAF1", width=2)),
         hovertemplate="%{label}<br>%{value:,} orders · %{percent:.2%}<extra></extra>",
     ))
     style_chart(fig)
@@ -117,7 +123,9 @@ def order_count_chart(counts):
     )
     fig.update_xaxes(gridcolor=GRID, title=None, range=[0, float(counts.max()) * 1.19])
     fig.update_traces(
-        marker_color=BLUE, texttemplate="%{x:,}", textposition="outside", cliponaxis=False,
+        marker=dict(color=counts.to_numpy(), colorscale=VOLUME_BLUE, cmin=0,
+                    cmax=float(counts.max()), showscale=False),
+        texttemplate="%{x:,}", textposition="outside", cliponaxis=False,
         hovertemplate="%{y}<br>%{x:,} orders<extra></extra>",
     )
     return fig
@@ -125,7 +133,9 @@ def order_count_chart(counts):
 
 def monthly_orders_chart(counts):
     fig = go.Figure(go.Bar(
-        x=counts.index.to_timestamp(), y=counts.to_numpy(), marker_color=BLUE,
+        x=counts.index.to_timestamp(), y=counts.to_numpy(),
+        marker=dict(color=counts.to_numpy(), colorscale=VOLUME_TEAL, cmin=0,
+                    cmax=max(float(counts.max()), 1), showscale=False),
         hovertemplate="%{x|%B %Y}<br>%{y:,} delivered orders<extra></extra>",
     ))
     style_chart(fig)
