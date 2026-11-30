@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from uuid import uuid4
 
 import pandas as pd
 import streamlit as st
@@ -76,6 +77,13 @@ def display_time(value, date_only=False):
     return value.strftime("%d %b %Y" if date_only else "%d %b %Y, %H:%M")
 
 
+def resolve_flag(flag_id):
+    # Use a unique ID because an order can have more than one follow-up.
+    st.session_state.flags = [
+        flag for flag in st.session_state.flags if flag["id"] != flag_id
+    ]
+
+
 def order_detail(row):
     st.markdown("#### Order timeline")
     label = status_label(row["delivery_status"], row["days_vs_estimate"])
@@ -105,6 +113,7 @@ def order_detail(row):
                 if note.strip():
                     # Keep demo notes in this session so visitors see only the flags they enter.
                     st.session_state.flags.append({
+                        "id": uuid4().hex,
                         "Order ID": row["order_id"], "Stage": stage, "Note": note.strip(),
                         "Logged (UTC)": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"),
                     })
@@ -245,9 +254,20 @@ else:
 st.subheader("Flagged orders")
 st.caption("Flags are visible in this browser session and clear when the session ends.")
 if st.session_state.flags:
-    st.dataframe(pd.DataFrame(st.session_state.flags[::-1]), hide_index=True, width="stretch")
+    for flag in reversed(st.session_state.flags):
+        # Keep flags that were already open when the app picked up this update.
+        if "id" not in flag:
+            flag["id"] = uuid4().hex
+        with st.container(border=True):
+            details, action = st.columns([4, 1], vertical_alignment="center")
+            with details:
+                st.markdown(f"**{flag['Stage']}**")
+                st.caption(f"Order {flag['Order ID']} · {flag['Logged (UTC)']} UTC")
+                st.text(flag["Note"])
+            action.button("Resolve", key=f"resolve_{flag['id']}",
+                          on_click=resolve_flag, args=(flag["id"],))
 else:
-    st.caption("No follow-up flags yet.")
+    st.caption("No open flags.")
 
 with st.expander("Data and definitions"):
     st.markdown(
