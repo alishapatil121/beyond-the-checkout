@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from html import escape
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import streamlit as st
@@ -9,85 +10,94 @@ from analytics import (
     ACTUAL, ESTIMATED, HANDOFF, PURCHASE, SNAPSHOT, STATE_NAMES,
     elapsed, export_orders, filter_orders, state_summary, status_label, summarize_orders,
 )
-from charts import delivery_status_chart, rating_chart, state_chart
+from charts import BLUE, TEAL, delivery_status_chart, order_count_chart, rating_chart, state_chart
 
 PAGE_SIZE = 25
 STAGES = ["Purchase", "Before carrier handoff", "Carrier handoff", "In transit",
           "Delivery", "After delivery"]
 
 st.set_page_config(page_title="Beyond the Checkout", page_icon="📦", layout="wide")
+today = datetime.now(ZoneInfo("America/New_York")).date()
+header_date = f"{today:%b} {today.day}, {today.year}"
 st.markdown(
     """
     <style>
     [data-testid="stHeader"] {background: transparent;}
     .block-container {max-width: 1370px; padding-top: 2.8rem; padding-bottom: 2rem;}
     .hero {border-radius: 16px; padding: 1.8rem 2.2rem; margin-bottom: .45rem;
-      background: linear-gradient(108deg, #1B2A44 40%, #344D6C);
-      color: #FFFFFF; border-bottom: 4px solid #E7C8D6;}
+      background: linear-gradient(108deg, #112D3F 40%, #28637D);
+      color: #FFFAF1; border-bottom: 4px solid #D8AE77;}
     .hero h1 {color: inherit; font-family: Georgia, serif; font-weight: 500;
       letter-spacing: -.035em; font-size: clamp(2.05rem, 4vw, 3.35rem); line-height: 1.1;
       margin: .25rem 0 .45rem; padding: 0;}
-    .hero p {color: #EEF3FA; margin: 0;}
-    .hero .dataset {color: #BDD2E2; letter-spacing: .1em; text-transform: uppercase;
-      font-size: .75rem; font-weight: 700; margin-bottom: .5rem;}
+    .hero p {color: #F0F6F1; margin: 0;}
+    .hero-meta {display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: .3rem .8rem;}
+    .hero .view-date {border: 1px solid #90B2BA; border-radius: 8px; padding: .3rem .65rem;
+      font-size: .84rem;}
+    .hero .dataset {color: #C0DDE0; letter-spacing: .1em; text-transform: uppercase;
+      font-size: .75rem; font-weight: 700;}
     [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
     /* Keep native metrics and their help tooltips inside the tinted cards. */
     [class*="st-key-overview_"][data-testid="stVerticalBlock"] {
       min-height: 8.75rem; padding: .9rem; gap: .55rem; border-radius: 12px;
       background: var(--card-fill); border: 1px solid var(--card-edge);
     }
-    .st-key-overview_delivered {--card-fill: #E8EEF7; --card-edge: #B7C9DE;}
-    .st-key-overview_late_rate {--card-fill: #F6E4E6; --card-edge: #E0BAC1;}
-    .st-key-overview_delivery_time {--card-fill: #E5EFF1; --card-edge: #B4CDD6;}
-    .st-key-overview_days_late {--card-fill: #FAEAD9; --card-edge: #EAC8A8;}
-    .st-key-overview_rating {--card-fill: #F2E7EF; --card-edge: #DBC2D8;}
+    .st-key-overview_delivered {--card-fill: #DFEDF0; --card-edge: #B4CCD0;}
+    .st-key-overview_late_rate {--card-fill: #F8E5D9; --card-edge: #DFB39D;}
+    .st-key-overview_delivery_time {--card-fill: #E1EFEB; --card-edge: #B6D1C9;}
+    .st-key-overview_days_late {--card-fill: #FAEACF; --card-edge: #DFBF88;}
+    .st-key-overview_rating {--card-fill: #EEE7D5; --card-edge: #D7CAAA;}
     [class*="st-key-overview_"] [aria-label$=" icon"] {
       display: inline-grid !important; place-items: center; width: 2rem; height: 2rem;
-      background: #FFFFFFB8; border-radius: 8px; font-size: 1.2rem; color: #3C5573;
+      background: #FFFAF1B8; border-radius: 8px; font-size: 1.2rem; color: #23596C;
     }
     [class*="st-key-overview_"] [data-testid="stMetricValue"] {
       font-size: clamp(1.45rem, 2.5vw, 2rem);
     }
-    [data-testid="stVerticalBlockBorderWrapper"] {border-color: #E4DBE2;}
-    [data-testid="stCaptionContainer"] {color: #4F5970;}
+    [data-testid="stVerticalBlockBorderWrapper"] {border-color: #DBCFBD;}
+    [data-testid="stCaptionContainer"] {color: #455F69;}
     .order-timeline {list-style: none; margin: .2rem 0 0; padding: 0;}
     .order-timeline li {position: relative; padding: 0 0 .95rem 3rem;}
     .order-timeline li:last-child {padding-bottom: .25rem;}
     .order-timeline li:not(:last-child)::after {
       content: ""; position: absolute; left: 1.05rem; top: 2.2rem;
-      bottom: -.12rem; border-left: 2px solid #A7C4D9;
+      bottom: -.12rem; border-left: 2px solid #7EA6AD;
     }
     .order-timeline {--estimate-ink: #24664E; --estimate-line: #44876B; --estimate-fill: #E4F2E9;}
-    .order-timeline.is-late {--estimate-ink: #884658; --estimate-line: #C9787B; --estimate-fill: #F6E4E6;}
+    .order-timeline.is-late {--estimate-ink: #973E23; --estimate-line: #AC502B; --estimate-fill: #F8E5D9;}
     .order-timeline li:has(+ .timeline-estimate)::after,
     .order-timeline li.timeline-estimate::after {border-left: 2px dashed var(--estimate-line);}
     .timeline-icon {position: absolute; top: 0; left: 0; width: 2.2rem; height: 2.2rem;
-      display: grid; place-items: center; border-radius: 50%; background: #FAEAD9;
-      font: 1.2rem "Material Symbols Rounded"; color: #1B2A44;}
+      display: grid; place-items: center; border-radius: 50%; background: #FAEACF;
+      font: 1.2rem "Material Symbols Rounded"; color: #112D3F;}
     .timeline-estimate strong {color: var(--estimate-ink);}
     .timeline-estimate .timeline-icon {background: var(--estimate-fill); color: var(--estimate-ink);}
-    .timeline-date {display: block; color: #4B5970;}
+    .timeline-date {display: block; color: #456474;}
     .timeline-duration, .order-status {display: inline-block; border-radius: 999px;
       padding: .18rem .62rem; font-size: .82rem;}
-    .timeline-duration {margin-top: .35rem; background: #E8EEF7; color: #304C68;}
+    .timeline-duration {margin-top: .35rem; background: #DFEDF0; color: #174A5D;}
     .order-timeline-meta, .timeline-rating {
       display: flex; align-items: center; justify-content: space-between;
       flex-wrap: wrap; gap: .35rem .7rem;
     }
-    .order-timeline-meta {color: #4B5970;}
-    .order-status {font-weight: 650; background: #F0EDF2; color: #4F5970;}
-    .order-status.late {background: #F6E4E6; color: #742F46;}
-    .order-status.on-time {background: #E5EFF1; color: #304C68;}
-    .timeline-rating {border-top: 1px solid #E4DBE2; padding-top: .7rem;}
-    .timeline-rating .timeline-duration {background: #FAEAD9; margin: 0;}
+    .order-timeline-meta {color: #456474;}
+    .order-status {font-weight: 650; background: #EDE9E1; color: #455F69;}
+    .order-status.late {background: #F8E5D9; color: #813D24;}
+    .order-status.on-time {background: #E1EFEB; color: #174A5D;}
+    .timeline-rating {border-top: 1px solid #DBCFBD; padding-top: .7rem;}
+    .timeline-rating .timeline-duration {background: #FAEACF; margin: 0;}
     @media (max-width: 650px) {.hero {padding: 1.3rem;}}
     </style>
     <header class="hero">
-      <p class="dataset">Olist Brazil · 2016–2018</p>
+      <div class="hero-meta">
+        <p class="dataset">Olist Brazil · 2016–2018</p>
+        <time class="view-date" datetime="__ISO_DATE__">__HEADER_DATE__</time>
+      </div>
       <h1>Beyond the Checkout</h1>
       <p>Delivery delays and customer ratings for Brazilian marketplace orders.</p>
     </header>
-    """,
+    """.replace("__ISO_DATE__", today.isoformat()).replace("__HEADER_DATE__", header_date),
     unsafe_allow_html=True,
 )
 
@@ -119,6 +129,20 @@ def display_time(value, date_only=False):
     if pd.isna(value):
         return "Unavailable"
     return value.strftime("%d %b %Y" if date_only else "%d %b %Y, %H:%M")
+
+
+def show_order_breakdown(counts, heading, color):
+    with st.container(border=True):
+        st.markdown(f"#### {heading}")
+        if counts.empty:
+            st.info("No delivered orders match these filters.")
+            return
+        st.caption("Delivered orders · Scroll to see the full ranking.")
+        with st.container(height=290, border=False):
+            st.plotly_chart(
+                order_count_chart(counts, color), theme=None,
+                config={"displayModeBar": False, "scrollZoom": False},
+            )
 
 
 def resolve_flag(flag_id):
@@ -284,6 +308,27 @@ with right.container(border=True):
         st.plotly_chart(figure, theme=None, config={"displayModeBar": False})
         st.caption("Top 10 states in the selection. Hover to see order counts and the rate.")
 
+if category is None or state is None:
+    with st.container(key="order_breakdown"):
+        st.subheader("Order breakdown")
+        if state is None and category is None:
+            category_panel, state_panel = st.columns(2)
+        else:
+            category_panel = state_panel = st.container()
+
+        if category is None:
+            # The source lists each category once per order.
+            categories_per_order = filtered["category_list"].explode()
+            category_counts = categories_per_order.map(category_name).value_counts()
+            category_heading = f"Orders by category · {state_name(state)}" if state else "Orders by category"
+            with category_panel:
+                show_order_breakdown(category_counts, category_heading, BLUE)
+        if state is None:
+            state_counts = filtered["customer_state"].map(state_name, na_action="ignore").fillna("Unknown").value_counts()
+            state_heading = f"Orders by state · {category_name(category)}" if category else "Orders by state"
+            with state_panel:
+                show_order_breakdown(state_counts, state_heading, TEAL)
+
 st.subheader("Order investigation")
 control, export = st.columns([3, 2], vertical_alignment="center")
 late_only = control.toggle("Late only", key="late_only")
@@ -319,9 +364,9 @@ else:
             "Purchased": page_orders[PURCHASE],
             "Rating": page_orders["review_score"],
         })
-        table_styles = {"Late": "color: #742F46; background-color: #F6E4E6",
-                        "On time": "color: #304C68; background-color: #E5EFF1",
-                        "Unknown": "color: #4F5970; background-color: #F0EDF2"}
+        table_styles = {"Late": "color: #813D24; background-color: #F8E5D9",
+                        "On time": "color: #174A5D; background-color: #E1EFEB",
+                        "Unknown": "color: #455F69; background-color: #EDE9E1"}
         styled = table.style.map(lambda label: table_styles[label.split(" · ")[0]], subset=["Delivery"])
         selection = st.dataframe(
             styled, hide_index=True, height=390, width="stretch",

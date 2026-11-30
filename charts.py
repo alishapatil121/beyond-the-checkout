@@ -5,11 +5,12 @@ import plotly.graph_objects as go
 
 from analytics import STATE_NAMES
 
-BLUE = "#4B6B88"
-ROSE = "#C9787B"
-PEACH = "#F6C89F"
-NAVY = "#1B2A44"
-GRID = "#E8DEE6"
+BLUE = "#28637D"
+RUST = "#AC502B"
+AMBER = "#DE9736"
+NAVY = "#112D3F"
+GRID = "#E1D8C9"
+TEAL = "#397C75"
 
 
 def style_chart(fig):
@@ -33,7 +34,7 @@ def rating_chart(eligible):
     fig = px.bar(
         ratings, x="delivery_status", y="average_rating", color="delivery_status",
         text="average_rating", category_orders={"delivery_status": ["On time", "Late"]},
-        color_discrete_map={"On time": BLUE, "Late": ROSE},
+        color_discrete_map={"On time": BLUE, "Late": RUST},
         custom_data=["reviewed_orders"],
     )
     fig.update_traces(
@@ -55,7 +56,7 @@ def state_chart(states, mode, overall_rate):
     fig = px.bar(top, x=metric, y="customer_state", orientation="h", text=metric,
                  custom_data=["state_name", "orders", "late_orders", "late_rate_pct"])
     fig.update_traces(
-        marker_color=ROSE if by_rate else BLUE,
+        marker_color=RUST if by_rate else BLUE,
         texttemplate="%{x:.2f}%" if by_rate else "%{x:,}", textposition="outside",
         cliponaxis=False,
         hovertemplate=("%{customdata[0]}<br>%{customdata[2]:,} late / %{customdata[1]:,} eligible"
@@ -83,7 +84,7 @@ def delivery_status_chart(summary):
               summary["delivered"] - summary["eligible"]]
     fig = go.Figure(go.Pie(
         labels=labels, values=counts, hole=0.66, sort=False, textinfo="none",
-        marker=dict(colors=[BLUE, ROSE, PEACH], line=dict(color="#FFFFFF", width=2)),
+        marker=dict(colors=[BLUE, RUST, AMBER], line=dict(color="#FFFAF1", width=2)),
         hovertemplate="%{label}<br>%{value:,} orders · %{percent:.2%}<extra></extra>",
     ))
     style_chart(fig)
@@ -96,4 +97,20 @@ def delivery_status_chart(summary):
     fig.add_annotation(x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False,
                        text=f"<b>{summary['delivered']:,}</b><br>Delivered",
                        font=dict(size=16, color=NAVY))
+    return fig
+
+
+def order_count_chart(counts, color):
+    labels = counts.rename_axis("Group").reset_index(name="Orders")
+    fig = px.bar(labels, x="Orders", y="Group", orientation="h", text="Orders")
+    style_chart(fig)
+    fig.update_layout(
+        height=max(290, 31 * len(labels) + 48), margin=dict(l=5, r=45, t=8, b=35),
+    )
+    fig.update_yaxes(autorange="reversed", title=None, automargin=True)
+    fig.update_xaxes(gridcolor=GRID, title=None, range=[0, float(counts.max()) * 1.19])
+    fig.update_traces(
+        marker_color=color, texttemplate="%{x:,}", textposition="outside", cliponaxis=False,
+        hovertemplate="%{y}<br>%{x:,} orders<extra></extra>",
+    )
     return fig
