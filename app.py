@@ -57,13 +57,15 @@ st.markdown(
       content: ""; position: absolute; left: 1.05rem; top: 2.2rem;
       bottom: -.12rem; border-left: 2px solid #A7C4D9;
     }
+    .order-timeline {--estimate-ink: #24664E; --estimate-line: #44876B; --estimate-fill: #E4F2E9;}
+    .order-timeline.is-late {--estimate-ink: #884658; --estimate-line: #C9787B; --estimate-fill: #F6E4E6;}
     .order-timeline li:has(+ .timeline-estimate)::after,
-    .order-timeline li.timeline-estimate::after {border-left: 2px dashed #C9787B;}
+    .order-timeline li.timeline-estimate::after {border-left: 2px dashed var(--estimate-line);}
     .timeline-icon {position: absolute; top: 0; left: 0; width: 2.2rem; height: 2.2rem;
       display: grid; place-items: center; border-radius: 50%; background: #FAEAD9;
       font: 1.2rem "Material Symbols Rounded"; color: #1B2A44;}
-    .timeline-estimate strong {color: #884658;}
-    .timeline-estimate .timeline-icon {background: #F6E4E6; color: #884658;}
+    .timeline-estimate strong {color: var(--estimate-ink);}
+    .timeline-estimate .timeline-icon {background: var(--estimate-fill); color: var(--estimate-ink);}
     .timeline-date {display: block; color: #4B5970;}
     .timeline-duration, .order-status {display: inline-block; border-radius: 999px;
       padding: .18rem .62rem; font-size: .82rem;}
@@ -140,9 +142,9 @@ def order_detail(row):
     before = elapsed(row[PURCHASE], row[HANDOFF])
     after = elapsed(row[HANDOFF], row[ACTUAL])
     events = [
-        ("Purchased", "shopping_cart", row[PURCHASE], f"Before handoff · {before}"),
+        ("Purchased", "shopping_cart", row[PURCHASE], f"Time to ship · {before}"),
         ("Carrier handoff", "local_shipping", row[HANDOFF], ""),
-        ("Delivered", "inventory_2", row[ACTUAL], f"After handoff · {after}"),
+        ("Delivered", "inventory_2", row[ACTUAL], f"Transit time · {after}"),
     ]
     estimate = row[ESTIMATED]
     estimate_index = 2
@@ -156,7 +158,8 @@ def order_detail(row):
     events.insert(estimate_index, ("Estimated delivery", "event", estimate, ""))
 
     # Keep the status, timestamps, and duration text readable without the icons.
-    timeline = ['<ol class="order-timeline" aria-label="Delivery milestones">']
+    timeline_class = "order-timeline is-late" if status == "Late" else "order-timeline"
+    timeline = [f'<ol class="{timeline_class}" aria-label="Delivery milestones">']
     for stage, icon, timestamp, duration in events:
         is_estimate = stage == "Estimated delivery"
         class_name = ' class="timeline-estimate"' if is_estimate else ""
