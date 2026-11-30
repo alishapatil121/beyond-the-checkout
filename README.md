@@ -8,7 +8,7 @@ Select **Alagoas (AL)** in the state filter. The late rate rises from **6.77%** 
 
 In **Order investigation**, turn on **Late only** and open the first row. The order arrived five days late and spent 10.2 days before carrier handoff and 19.2 days after. The timeline gives you a starting point for checking dispatch records or carrier tracking.
 
-Use **Flag for follow-up** to save a note against a delivery stage for the current session. **Download filtered CSV** exports all 85 late orders across every page.
+Use **Flag for follow-up** to save a note against a delivery stage for the current session. Click **Resolve** beside a flag to remove it. **Download filtered CSV** exports all 85 late orders across every page.
 
 ## Run locally
 
