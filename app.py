@@ -133,16 +133,40 @@ def display_time(value, date_only=False):
     return value.strftime("%d %b %Y" if date_only else "%d %b %Y, %H:%M")
 
 
-def show_category_breakdown(counts, heading):
+def reset_filters(purchase_range):
+    st.session_state.state = None
+    st.session_state.category = None
+    st.session_state.purchase_range = purchase_range
+    st.session_state.late_only = False
+
+
+def show_category_breakdown(filtered, eligible, heading):
     with st.container(border=True):
         st.markdown(f"#### {heading}")
-        if counts.empty:
-            st.info("No delivered orders match these filters.")
-            return
-        st.caption("Delivered orders · Scroll to see the full ranking.")
+        mode = st.radio("Category comparison", ["Delivered orders", "Late rate"],
+                        horizontal=True, label_visibility="collapsed", key="category_comparison")
+        late_counts = None
+        # The source lists each category once per order.
+        if mode == "Late rate":
+            # Use the same valid-date denominator as the dashboard's overall late rate.
+            orders = eligible.explode("category_list")
+            groups = orders["category_list"].map(category_name)
+            is_late = orders["delivery_status"].eq("Late")
+            totals = is_late.groupby(groups).agg(["size", "sum"])
+            counts, late_counts = totals["size"], totals["sum"]
+            if counts.empty:
+                st.info("No orders with valid delivery dates match these filters.")
+                return
+            st.caption("Late orders ÷ orders with valid delivery dates. Hover for counts.")
+        else:
+            counts = filtered["category_list"].explode().map(category_name).value_counts()
+            if counts.empty:
+                st.info("No delivered orders match these filters.")
+                return
+            st.caption("Delivered orders · Scroll to see the full ranking.")
         with st.container(height=290, border=False):
             st.plotly_chart(
-                order_count_chart(counts), theme=None,
+                order_count_chart(counts, late_counts), theme=None,
                 config={"displayModeBar": False, "scrollZoom": False},
             )
 
@@ -258,12 +282,13 @@ first_date = orders[PURCHASE].min().date()
 last_date = orders[PURCHASE].max().date()
 
 with st.container(border=True):
-    a, b, c = st.columns([1, 1.2, 1.1])
+    a, b, c, reset = st.columns([1, 1.2, 1.1, .62], vertical_alignment="bottom")
     state = a.selectbox("Customer state", [None, *states], format_func=state_name, key="state")
     category = b.selectbox("Product category", [None, *categories], format_func=category_name,
                            key="category")
     dates = c.date_input("Purchase date range", (first_date, last_date),
                          min_value=first_date, max_value=last_date, key="purchase_range")
+    reset.button("Reset filters", on_click=reset_filters, args=((first_date, last_date),))
 
 if len(dates) != 2:
     st.info("Select both a start and an end date to update the dashboard.")
@@ -353,12 +378,9 @@ if category is None or state is None:
             category_panel = state_panel = st.container()
 
         if category is None:
-            # The source lists each category once per order.
-            categories_per_order = filtered["category_list"].explode()
-            category_counts = categories_per_order.map(category_name).value_counts()
             category_heading = f"Orders by category · {state_name(state)}" if state else "Orders by category"
             with category_panel:
-                show_category_breakdown(category_counts, category_heading)
+                show_category_breakdown(filtered, eligible, category_heading)
         if state is None:
             state_counts = filtered["customer_state"].map(state_name, na_action="ignore").fillna("Unknown").value_counts()
             state_heading = f"Orders by state · {category_name(category)}" if category else "Orders by state"
