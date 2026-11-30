@@ -8,7 +8,7 @@ from analytics import (
     ACTUAL, ESTIMATED, HANDOFF, PURCHASE, SNAPSHOT, STATE_NAMES,
     elapsed, export_orders, filter_orders, state_summary, status_label, summarize_orders,
 )
-from charts import rating_chart, state_chart
+from charts import delivery_status_chart, rating_chart, state_chart
 
 PAGE_SIZE = 25
 STAGES = ["Purchase", "Before carrier handoff", "Carrier handoff", "In transit",
@@ -20,23 +20,36 @@ st.markdown(
     <style>
     [data-testid="stHeader"] {background: transparent;}
     .block-container {max-width: 1370px; padding-top: 2.8rem; padding-bottom: 2rem;}
-    .hero {position: relative; overflow: hidden; border-radius: 18px; padding: 2.1rem 2.45rem;
-      margin-bottom: .6rem; color: #F4F7E9; background:
-      radial-gradient(ellipse at 104% 10%, #35796A, transparent 53%), #123F35;}
-    .hero:after {content: ""; position: absolute; top: -8rem; right: -2rem; width: 22rem; height: 22rem;
-      pointer-events: none; border: 1px solid #A5CAAD55; border-radius: 50%;
-      box-shadow: 0 0 0 2.5rem #A5CAAD22, 0 0 0 5rem #A5CAAD18, 0 0 0 7.5rem #A5CAAD10;}
-    .hero h1, .hero p {position: relative; z-index: 1;}
-    .hero h1 {color: #F4F7E9; font-family: Georgia, serif; font-weight: 500;
-      letter-spacing: -.035em; font-size: clamp(2.15rem, 5vw, 3.7rem); line-height: 1.07;
+    .hero {border-radius: 16px; padding: 1.8rem 2.2rem; margin-bottom: .45rem;
+      background: linear-gradient(108deg, #1B2A44 40%, #344D6C);
+      color: #FFFFFF; border-bottom: 4px solid #E7C8D6;}
+    .hero h1 {color: inherit; font-family: Georgia, serif; font-weight: 500;
+      letter-spacing: -.035em; font-size: clamp(2.05rem, 4vw, 3.35rem); line-height: 1.1;
       margin: .25rem 0 .45rem; padding: 0;}
-    .hero p {color: #E1EEE4; max-width: 37rem; margin: 0;}
-    .hero .dataset {color: #C0E0CE; letter-spacing: .11em; text-transform: uppercase;
-      font-size: .72rem; font-weight: 700; margin-bottom: .65rem;}
+    .hero p {color: #EEF3FA; margin: 0;}
+    .hero .dataset {color: #BDD2E2; letter-spacing: .1em; text-transform: uppercase;
+      font-size: .75rem; font-weight: 700; margin-bottom: .5rem;}
     [data-testid="stMetricValue"] {font-variant-numeric: tabular-nums;}
-    [data-testid="stMetric"] {background: white; border-color: #DBE4DB;}
-    [data-testid="stCaptionContainer"] {color: #435C52;}
-    @media (max-width: 650px) {.hero {padding: 1.45rem;} .hero:after {opacity: .4;}}
+    /* Keep native metrics and their help tooltips inside the tinted cards. */
+    [class*="st-key-overview_"][data-testid="stVerticalBlock"] {
+      min-height: 8.75rem; padding: .9rem; gap: .55rem; border-radius: 12px;
+      background: var(--card-fill); border: 1px solid var(--card-edge);
+    }
+    .st-key-overview_delivered {--card-fill: #E8EEF7; --card-edge: #B7C9DE;}
+    .st-key-overview_late_rate {--card-fill: #F6E4E6; --card-edge: #E0BAC1;}
+    .st-key-overview_delivery_time {--card-fill: #E5EFF1; --card-edge: #B4CDD6;}
+    .st-key-overview_days_late {--card-fill: #FAEAD9; --card-edge: #EAC8A8;}
+    .st-key-overview_rating {--card-fill: #F2E7EF; --card-edge: #DBC2D8;}
+    [class*="st-key-overview_"] [aria-label$=" icon"] {
+      display: inline-grid !important; place-items: center; width: 2rem; height: 2rem;
+      background: #FFFFFFB8; border-radius: 8px; font-size: 1.2rem; color: #3C5573;
+    }
+    [class*="st-key-overview_"] [data-testid="stMetricValue"] {
+      font-size: clamp(1.45rem, 2.5vw, 2rem);
+    }
+    [data-testid="stVerticalBlockBorderWrapper"] {border-color: #E4DBE2;}
+    [data-testid="stCaptionContainer"] {color: #4F5970;}
+    @media (max-width: 650px) {.hero {padding: 1.3rem;}}
     </style>
     <header class="hero">
       <p class="dataset">Olist Brazil · 2016–2018</p>
@@ -158,8 +171,10 @@ overall_rate = summarize_orders(orders)["late_rate"]
 
 st.subheader("Delivery overview")
 cards = st.columns(5)
-for col, label, value, help_text in zip(
+for col, key, icon, label, value, help_text in zip(
     cards,
+    ["delivered", "late_rate", "delivery_time", "days_late", "rating"],
+    ["inventory_2", "schedule", "local_shipping", "event_busy", "star"],
     ["Delivered orders", "Late delivery rate", "Avg. delivery time", "Avg. days late", "Avg. rating"],
     [f"{summary['delivered']:,}", format_value(summary["late_rate"], "%"),
      format_value(summary["delivery_days"], " d"), format_value(summary["days_late"], " d"),
@@ -168,14 +183,24 @@ for col, label, value, help_text in zip(
      "Elapsed days from purchase to customer delivery", "Calendar days past estimate among late orders",
      "Mean of eligible reviewed orders’ average scores"],
 ):
-    col.metric(label, value, border=True, help=help_text)
+    with col.container(key=f"overview_{key}"):
+        st.markdown(f":material/{icon}:")
+        st.metric(label, value, help=help_text)
 st.caption(f"{summary['late']:,} late / {summary['eligible']:,} eligible · "
            f"{unknown:,} with unknown delivery status · {summary['reviewed']:,} eligible orders with ratings")
 
 if filtered.empty:
     st.info("No delivered orders match these filters. Try a broader date range or another category.")
 
-left, right = st.columns([1, 1.2])
+mix, left, right = st.columns([0.9, 1, 1.35])
+with mix.container(border=True):
+    st.markdown("#### Delivery status")
+    st.caption("Share of delivered orders in this selection.")
+    figure = delivery_status_chart(summary)
+    if figure is None:
+        st.info("No deliveries for this selection.")
+    else:
+        st.plotly_chart(figure, theme=None, config={"displayModeBar": False})
 with left.container(border=True):
     st.markdown("#### Ratings by delivery status")
     st.caption("Mean rating per order, on a 5-point scale.")
@@ -231,9 +256,9 @@ else:
             "Purchased": page_orders[PURCHASE],
             "Rating": page_orders["review_score"],
         })
-        table_styles = {"Late": "color: #9A3C21; background-color: #FCE9DF",
-                        "On time": "color: #155E54; background-color: #E3F1E9",
-                        "Unknown": "color: #4E5150; background-color: #EFF0EE"}
+        table_styles = {"Late": "color: #742F46; background-color: #F6E4E6",
+                        "On time": "color: #304C68; background-color: #E5EFF1",
+                        "Unknown": "color: #4F5970; background-color: #F0EDF2"}
         styled = table.style.map(lambda label: table_styles[label.split(" · ")[0]], subset=["Delivery"])
         selection = st.dataframe(
             styled, hide_index=True, height=390, width="stretch",
