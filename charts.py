@@ -1,5 +1,7 @@
 """Plotly visuals adapted from the Colab prototype."""
 
+from textwrap import wrap
+
 import plotly.express as px
 import plotly.graph_objects as go
 
@@ -102,11 +104,17 @@ def delivery_status_chart(summary):
 def order_count_chart(counts):
     labels = counts.rename_axis("Group").reset_index(name="Orders")
     fig = px.bar(labels, x="Orders", y="Group", orientation="h", text="Orders")
+    # Wrap the displayed ticks while keeping the full category name in the hover text.
+    wrapped = [wrap(label, width=18) for label in labels["Group"]]
+    row_height = max(46, 16 * max(map(len, wrapped)) + 6)
     style_chart(fig)
     fig.update_layout(
-        height=max(290, 46 * len(labels) + 44), margin=dict(l=5, r=45, t=8, b=35),
+        height=max(290, row_height * len(labels) + 44), margin=dict(l=5, r=45, t=8, b=35),
     )
-    fig.update_yaxes(autorange="reversed", title=None, automargin=True)
+    fig.update_yaxes(
+        autorange="reversed", title=None, automargin=True, tickmode="array",
+        tickvals=labels["Group"], ticktext=["<br>".join(lines) for lines in wrapped],
+    )
     fig.update_xaxes(gridcolor=GRID, title=None, range=[0, float(counts.max()) * 1.19])
     fig.update_traces(
         marker_color=BLUE, texttemplate="%{x:,}", textposition="outside", cliponaxis=False,
