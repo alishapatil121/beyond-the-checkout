@@ -1,6 +1,14 @@
 # Beyond the Checkout
 
-Which states had the most late deliveries, and how did customers rate those orders? I built this dashboard for BADM 609 to answer those questions with Brazilian marketplace orders from Olist (2016–2018). The original analysis was in Google Colab. This version uses Streamlit for filtering, Plotly for charts, and pandas to prepare the order data.
+A Streamlit dashboard for investigating delivery delays and customer ratings in Olist’s Brazilian marketplace orders (2016–2018). Filter by state, product category, and purchase date to compare delivery performance or open an order to see its delivery timeline.
+
+## Example: Investigating late orders in Alagoas
+
+Select **Alagoas (AL)** in the state filter. The late rate rises from **6.77%** overall to **21.41%** in Alagoas (85 of 397 orders).
+
+In **Order investigation**, turn on **Late only** and open the first row. The order arrived five days late and spent 10.2 days before carrier handoff and 19.2 days after. The timeline gives you a starting point for checking dispatch records or carrier tracking.
+
+Use **Flag for follow-up** to save a note against a delivery stage for the current session. **Download filtered CSV** exports all 85 late orders across every page.
 
 ## Run locally
 
@@ -14,23 +22,9 @@ py -3.12 -m venv .venv
 
 On macOS or Linux, use `python3.12 -m venv .venv` and replace `.venv\Scripts\python.exe` with `.venv/bin/python`. Open the local URL Streamlit prints, usually `http://localhost:8501`.
 
-The app reads the included `data/olist_delivered.parquet`. It runs without a Colab session, Google Drive mount, Kaggle account, or data download.
+The order data is included in `data/olist_delivered.parquet`.
 
-## Deploy on Streamlit Community Cloud
-
-1. Put the contents of this project folder at the root of a GitHub repository, including `.streamlit/config.toml` and `data/olist_delivered.parquet`.
-2. In [Streamlit Community Cloud](https://share.streamlit.io/), create an app from the GitHub repository and select its branch and `app.py` as the entry point. Use Python 3.12 in Advanced settings.
-3. Deploy, then open the generated `streamlit.app` URL and repeat the demo checks below. For a public portfolio link, verify the URL in a signed-out browser window.
-
-[Streamlit deployment instructions](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy)
-
-## Class demo
-
-1. Start with all states, categories, and dates. Show **96,478 delivered orders** and a **6.77% late delivery rate**. The rate is 6,534 late orders divided by 96,470 eligible orders.
-2. Select **Alagoas (AL)**. Show **21.41%**, or **85 late orders out of 397**. Compare the on-time and late customer ratings.
-3. Turn on **Late only** and select a row. Walk through the timeline, then point out the elapsed time before and after carrier handoff. A long gap before handoff suggests looking at order processing and dispatch. A long gap after handoff suggests checking transit and delivery events.
-4. Under **Flag for follow-up**, choose a stage such as **In transit**, enter a note such as “Check for gaps in carrier tracking events,” and save. The flag appears under **Flagged orders** and lasts for the browser session.
-5. With **Late only** still enabled, download the CSV. The file contains all 85 matching orders across every table page.
+For a hosted copy, use this repository’s `main` branch and `app.py` as the entry point in [Streamlit Community Cloud](https://share.streamlit.io/).
 
 ## Findings
 
