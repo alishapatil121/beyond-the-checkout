@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from html import escape
 from uuid import uuid4
 
 import pandas as pd
@@ -49,6 +50,34 @@ st.markdown(
     }
     [data-testid="stVerticalBlockBorderWrapper"] {border-color: #E4DBE2;}
     [data-testid="stCaptionContainer"] {color: #4F5970;}
+    .order-timeline {list-style: none; margin: .2rem 0 0; padding: 0;}
+    .order-timeline li {position: relative; padding: 0 0 .95rem 3rem;}
+    .order-timeline li:last-child {padding-bottom: .25rem;}
+    .order-timeline li:not(:last-child)::after {
+      content: ""; position: absolute; left: 1.05rem; top: 2.2rem;
+      bottom: -.12rem; border-left: 2px solid #A7C4D9;
+    }
+    .order-timeline li:has(+ .timeline-estimate)::after,
+    .order-timeline li.timeline-estimate::after {border-left: 2px dashed #C9787B;}
+    .timeline-icon {position: absolute; top: 0; left: 0; width: 2.2rem; height: 2.2rem;
+      display: grid; place-items: center; border-radius: 50%; background: #FAEAD9;
+      font: 1.2rem "Material Symbols Rounded"; color: #1B2A44;}
+    .timeline-estimate strong {color: #884658;}
+    .timeline-estimate .timeline-icon {background: #F6E4E6; color: #884658;}
+    .timeline-date {display: block; color: #4B5970;}
+    .timeline-duration, .order-status {display: inline-block; border-radius: 999px;
+      padding: .18rem .62rem; font-size: .82rem;}
+    .timeline-duration {margin-top: .35rem; background: #E8EEF7; color: #304C68;}
+    .order-timeline-meta, .timeline-rating {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: .35rem .7rem;
+    }
+    .order-timeline-meta {color: #4B5970;}
+    .order-status {font-weight: 650; background: #F0EDF2; color: #4F5970;}
+    .order-status.late {background: #F6E4E6; color: #742F46;}
+    .order-status.on-time {background: #E5EFF1; color: #304C68;}
+    .timeline-rating {border-top: 1px solid #E4DBE2; padding-top: .7rem;}
+    .timeline-rating .timeline-duration {background: #FAEAD9; margin: 0;}
     @media (max-width: 650px) {.hero {padding: 1.3rem;}}
     </style>
     <header class="hero">
@@ -99,25 +128,56 @@ def resolve_flag(flag_id):
 
 def order_detail(row):
     st.markdown("#### Order timeline")
-    label = status_label(row["delivery_status"], row["days_vs_estimate"])
-    st.markdown(f"**{label}** · {state_name(row['customer_state'])}")
+    status = row["delivery_status"]
+    label = status_label(status, row["days_vs_estimate"])
+    status_class = status.lower().replace(" ", "-")
+    st.html(
+        f'<div class="order-timeline-meta"><span>{escape(state_name(row["customer_state"]))}</span>'
+        f'<span class="order-status {escape(status_class)}">{escape(label)}</span></div>'
+    )
     st.code(row["order_id"], language=None)
-    # Olist gives an estimated delivery date. Only the event timestamps show a time of day.
-    timestamps = [
-        ("Purchased", row[PURCHASE], False),
-        ("Carrier handoff", row[HANDOFF], False),
-        ("Estimated delivery", row[ESTIMATED], True),
-        ("Actual delivery", row[ACTUAL], False),
+
+    before = elapsed(row[PURCHASE], row[HANDOFF])
+    after = elapsed(row[HANDOFF], row[ACTUAL])
+    events = [
+        ("Purchased", "shopping_cart", row[PURCHASE], f"Before handoff · {before}"),
+        ("Carrier handoff", "local_shipping", row[HANDOFF], ""),
+        ("Delivered", "inventory_2", row[ACTUAL], f"After handoff · {after}"),
     ]
-    for stage, time, date_only in timestamps:
-        st.markdown(f"**{stage}**  \n{display_time(time, date_only)}")
+    estimate = row[ESTIMATED]
+    estimate_index = 2
+    if pd.notna(estimate) and pd.notna(row[ACTUAL]):
+        estimate_index = 3
+        # The estimate has day precision. Put it before the first event on a later date.
+        for index, (_, _, timestamp, _) in enumerate(events):
+            if pd.notna(timestamp) and timestamp.normalize() > estimate.normalize():
+                estimate_index = index
+                break
+    events.insert(estimate_index, ("Estimated delivery", "event", estimate, ""))
+
+    # Keep the status, timestamps, and duration text readable without the icons.
+    timeline = ['<ol class="order-timeline" aria-label="Delivery milestones">']
+    for stage, icon, timestamp, duration in events:
+        is_estimate = stage == "Estimated delivery"
+        class_name = ' class="timeline-estimate"' if is_estimate else ""
+        timeline.append(
+            f'<li{class_name}><span class="timeline-icon" aria-hidden="true">{icon}</span>'
+            f'<strong>{stage}</strong><span class="timeline-date">'
+            f'{escape(display_time(timestamp, date_only=is_estimate))}</span>'
+        )
+        if duration:
+            timeline.append(f'<span class="timeline-duration">{escape(duration)}</span>')
+        timeline.append("</li>")
+    timeline.append("</ol>")
+    st.html("".join(timeline))
+
     rating = format_value(row["review_score"], " / 5")
-    st.markdown(f"**Customer rating** · {rating} ({row['review_count']} "
-                f"{'review' if row['review_count'] == 1 else 'reviews'})")
-    left, right = st.columns(2)
-    left.metric("Before handoff", elapsed(row[PURCHASE], row[HANDOFF]))
-    right.metric("After handoff", elapsed(row[HANDOFF], row[ACTUAL]))
-    st.caption("Before handoff measures purchase to carrier. After handoff measures carrier to customer.")
+    review_count = row["review_count"]
+    review_label = "review" if review_count == 1 else "reviews"
+    st.html(
+        '<div class="timeline-rating"><strong>Customer rating</strong>'
+        f'<span class="timeline-duration">{escape(rating)} ({review_count} {review_label})</span></div>'
+    )
     with st.expander("Flag for follow-up"):
         with st.form(f"flag_{row['order_id']}", clear_on_submit=True):
             stage = st.selectbox("Order stage", STAGES)
