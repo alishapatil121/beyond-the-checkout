@@ -93,7 +93,7 @@ st.markdown(
     </style>
     <header class="hero">
       <div class="hero-meta">
-        <p class="dataset">Olist Brazil · 2016–2018</p>
+        <p class="dataset">Data Source: Olist Brazil · 2016–2018</p>
         <time class="view-date" datetime="__ISO_DATE__">__HEADER_DATE__</time>
       </div>
       <h1>Beyond the Checkout</h1>
