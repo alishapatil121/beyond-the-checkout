@@ -2,6 +2,8 @@
 
 A Streamlit dashboard for investigating delivery delays and customer ratings in Olist’s Brazilian marketplace orders (2016–2018). Filter by state, product category, and purchase date to compare delivery performance or open an order to see its delivery timeline.
 
+[Open the live dashboard](https://beyond-the-checkout.streamlit.app/)
+
 ## Example: Investigating late orders in Alagoas
 
 Select **Alagoas (AL)** in the state filter. The late rate rises from **6.77%** overall to **21.41%** in Alagoas (85 of 397 orders).
