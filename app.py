@@ -442,7 +442,6 @@ else:
             st.caption("Select an order to see purchase, carrier handoff, and delivery timestamps.")
 
 st.subheader("Flagged orders")
-st.caption("Flags are visible in this browser session and clear when the session ends.")
 if st.session_state.flags:
     for flag in reversed(st.session_state.flags):
         # Keep flags that were already open when the app picked up this update.
